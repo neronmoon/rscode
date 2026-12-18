@@ -21,8 +21,16 @@ pid=$(hyprctl clients -j | jq -r --argjson ws "$ws" '.[] | select(.workspace.id=
 if [ -n "${ACTION:-}" ]; then
   echo "$ACTION" | sed 's/;;/\n/g' | while read -r a; do hyprctl dispatch "${a//PID/$pid}" >/dev/null; sleep 1.5; done
 fi
+# HOVER=x,y: the pointer at that point of the window (logical px) for the shot, put back after.
+if [ -n "${HOVER:-}" ]; then
+  read -r wx wy < <(hyprctl clients -j | jq -r --argjson ws "$ws" '.[] | select(.workspace.id==$ws) | "\(.at[0]) \(.at[1])"' | head -1)
+  back=$(hyprctl cursorpos)
+  hyprctl dispatch "hl.dsp.cursor.move({ x = $((wx + ${HOVER%,*})), y = $((wy + ${HOVER#*,})) })" >/dev/null
+  sleep 1
+fi
 grim -o "$mon" "$out"
 [ -n "$pid" ] && kill "$pid"
 sleep 1
 hyprctl output remove "$mon" >/dev/null
+[ -n "${HOVER:-}" ] && hyprctl dispatch "hl.dsp.cursor.move({ x = ${back%,*}, y = ${back#*, } })" >/dev/null
 echo "$out ($mon ws $ws, pid $pid)"

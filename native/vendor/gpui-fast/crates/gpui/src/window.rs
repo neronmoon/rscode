@@ -2660,10 +2660,7 @@ impl Window {
             let mut cx = cx.to_async();
             Box::new(move |event| {
                 handle
-                    .update(&mut cx, |_, window, cx| {
-                        let event = crate::ui_zoom::to_ui_input(event, window.ui_zoom);
-                        window.dispatch_event(event, cx)
-                    })
+                    .update(&mut cx, |_, window, cx| window.dispatch_platform_input(event, cx))
                     .with_context(|| {
                         format!("dispatching input for window {:?}", handle.window_id())
                     })
@@ -6876,6 +6873,12 @@ impl Window {
 
     /// Dispatch a mouse, keyboard, or touch event on the window.
     #[profiling::function]
+    /// neronmoon: an event from the platform, in its coordinates, converted under [`crate::ui_zoom`] and dispatched.
+    pub(crate) fn dispatch_platform_input(&mut self, event: PlatformInput, cx: &mut App) -> DispatchEventResult {
+        let event = crate::ui_zoom::to_ui_input(event, self.ui_zoom);
+        self.dispatch_event(event, cx)
+    }
+
     pub fn dispatch_event(&mut self, event: PlatformInput, cx: &mut App) -> DispatchEventResult {
         if let Some(result) = crate::fast::beyond_window::outside_press::dispatch(self, &event, cx)
         {
