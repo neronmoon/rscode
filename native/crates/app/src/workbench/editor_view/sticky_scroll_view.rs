@@ -289,7 +289,7 @@ impl Workbench {
         let modifiers = event.modifiers();
         // `_createClickLinkGesture` `onExecute`: Cmd+click on text goes to the definition of the projected span (Alt
         // opens it to the side); with several candidates the clicked line is revealed first.
-        if modifiers.platform && !modifiers.control && event.standard_click() {
+        if crate::ctrl_cmd::ctrl_cmd(&modifiers) && !crate::ctrl_cmd::other_modifier(&modifiers) && event.standard_click() {
             let (Some(position), Some((line, columns))) = (position, self.sticky_scroll.projected_span.clone()) else { return };
             if self.sticky_scroll.candidate_definitions > 1 {
                 let start = Position::new(position.line, 0);

@@ -3008,8 +3008,8 @@ impl Workbench {
         let classifier = self.word_classifier(false).expect("text is clickable only with an editor open");
         // viewController.ts `_hasMulticursorModifier` and `_hasNonMulticursorModifier`; `ctrlCmd` is Cmd on macOS.
         let (multi_cursor, non_multi_cursor) = match self.multi_cursor_modifier_is_cmd() {
-            true => (modifiers.platform, modifiers.control || modifiers.alt),
-            false => (modifiers.alt, modifiers.control || modifiers.platform),
+            true => (crate::ctrl_cmd::ctrl_cmd(&modifiers), crate::ctrl_cmd::other_modifier(&modifiers) || modifiers.alt),
+            false => (modifiers.alt, crate::ctrl_cmd::other_modifier(&modifiers) || crate::ctrl_cmd::ctrl_cmd(&modifiers)),
         };
         let editor = self.editors.active_mut().expect("text is clickable only with an editor open");
         let line = position.line;

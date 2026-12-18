@@ -218,7 +218,7 @@ impl Workbench {
     fn link_trigger_modifier(&self, modifiers: Modifiers) -> bool {
         match self.multi_cursor_modifier_is_cmd() {
             true => modifiers.alt,
-            false => modifiers.platform,
+            false => crate::ctrl_cmd::ctrl_cmd(&modifiers),
         }
     }
 

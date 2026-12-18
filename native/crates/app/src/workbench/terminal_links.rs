@@ -191,7 +191,7 @@ impl Workbench {
 
     pub(super) fn terminal_link_modifier(&self, modifiers: Modifiers) -> bool {
         // `editor.multiCursorModifier` alt (the default) makes Cmd the link modifier.
-        if self.setting(MULTI_CURSOR_MODIFIER.key) == "ctrlCmd" { modifiers.alt } else { modifiers.platform }
+        if self.setting(MULTI_CURSOR_MODIFIER.key) == "ctrlCmd" { modifiers.alt } else { crate::ctrl_cmd::ctrl_cmd(&modifiers) }
     }
 
     /// `_getLinkHoverString`: "[Follow link](target) (cmd + click)", the click label after the modifier.
