@@ -14,7 +14,7 @@ mon=$(comm -13 <(echo "$before" | sort) <(hyprctl monitors -j | jq -r '.[].name'
 hyprctl eval "hl.monitor({ output = \"$mon\", mode = \"3456x2234@60\", position = \"99999x0\", scale = 2 })" >/dev/null
 sleep 0.5
 ws=$(hyprctl monitors -j | jq -r --arg m "$mon" '.[] | select(.name==$m) | .activeWorkspace.id')
-hyprctl dispatch "hl.dsp.exec_cmd(\"$dev/rscode --user-data-dir $tmp --extensions-dir $HOME/.rscode/extensions --new-window $folder\", { workspace = \"$ws silent\", float = false })" >/dev/null
+hyprctl dispatch "hl.dsp.exec_cmd(\"$dev/rscode --user-data-dir $tmp --extensions-dir ${EXTDIR:-$HOME/.rscode/extensions} --new-window $folder\", { workspace = \"$ws silent\", float = false })" >/dev/null
 sleep ${WAIT:-12}
 pid=$(hyprctl clients -j | jq -r --argjson ws "$ws" '.[] | select(.workspace.id==$ws) | .pid' | head -1)
 # ACTION: hyprctl dispatch expressions separated by ';;', PID replaced by the window's pid.

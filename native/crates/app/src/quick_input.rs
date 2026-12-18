@@ -400,6 +400,9 @@ impl QuickInput {
 
     /// The rest of `doSetValue`: a visible quick pick filters, and the change goes out.
     fn value_changed(&mut self) {
+        if self.item_activation == ItemActivation::Second {
+            self.item_activation = ItemActivation::First;
+        }
         let value = self.input_box.value.clone();
         if self.visible && self.kind == Kind::QuickPick && self.filter(&value) {
             self.try_select_first();
@@ -637,10 +640,13 @@ impl QuickInput {
                         self.on_focus_change();
                     }
                 }
-                ItemActivation::Second => {
-                    self.focus(Focus::Second, 0);
-                    self.item_activation = ItemActivation::First;
-                }
+                // neronmoon: Quick Open's first fill can come before the history has a second item (the active editor
+                // alone); the second item is picked on the first fill that has one, as the reference's synchronous
+                // picks always do.
+                ItemActivation::Second if self.order.len() < 2 => self.try_select_first(),
+                // neronmoon: and it stays picked when more picks come in (Quick Open's file results after its history),
+                // until the value changes.
+                ItemActivation::Second => self.focus(Focus::Second, 0),
                 ItemActivation::First if !self.can_select_many => self.try_select_first(),
                 ItemActivation::First if had_focus => self.on_focus_change(),
                 ItemActivation::First => {}

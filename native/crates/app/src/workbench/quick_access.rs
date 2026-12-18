@@ -187,6 +187,18 @@ impl Workbench {
             }
             Outcome::done()
         });
+        // neronmoon: quickAccessActions.ts `QuickAccessPreviousEditorFromHistoryAction` (Quick Open with the previous
+        // editor of the history picked, so that Enter goes back to it) and editorActions.ts
+        // `QuickAccessPreviousRecentlyUsedEditorAction` (the editors by recency, the previous one picked).
+        self.commands.register("workbench.action.quickOpenPreviousEditor", |workbench, _, window, cx| {
+            workbench.show_quick_access_activating("", false, false, crate::quick_input::ItemActivation::Second, window, cx);
+            Outcome::done()
+        });
+        self.commands.register("workbench.action.quickOpenPreviousRecentlyUsedEditor", |workbench, _, window, cx| {
+            workbench.leave_panel_group();
+            workbench.show_quick_access_activating(super::editor_quick_access::MRU_PREFIX, false, false, crate::quick_input::ItemActivation::Second, window, cx);
+            Outcome::done()
+        });
         // `QuickAccessAction` with AI features off: Quick Open with the help picks, the command center's click.
         self.commands.register("workbench.action.quickOpenWithModes", |workbench, _, window, cx| {
             workbench.show_quick_access("", true, true, window, cx);
