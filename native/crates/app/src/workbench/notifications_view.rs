@@ -46,7 +46,7 @@ const CENTER_HEADER_HEIGHT: f32 = 35.;
 /// The center's 8px corners inside its 1px border, which clip its header and rows.
 const CENTER_INNER_RADIUS: f32 = 7.;
 /// The status bar's 28px, its 24px items and 2px padding.
-const STATUS_BAR_HEIGHT: f32 = 28.;
+const STATUS_BAR_HEIGHT: f32 = 22.;
 /// `NotificationsCenter.MAX_DIMENSIONS` height.
 const CENTER_MAX_HEIGHT: f32 = 400.;
 const GLOBAL_FILTER_KEY: &str = "notifications.doNotDisturbMode";

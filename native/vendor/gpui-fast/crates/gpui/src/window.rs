@@ -1636,6 +1636,8 @@ pub struct Window {
     modifiers: Modifiers,
     capslock: Capslock,
     scale_factor: f32,
+    /// neronmoon: [`crate::ui_zoom`] when the window opened.
+    pub(crate) ui_zoom: f32,
     pub(crate) bounds_observers: SingleSubscriberSet<AnyObserver>,
     appearance: WindowAppearance,
     pub(crate) appearance_observers: SingleSubscriberSet<AnyObserver>,
@@ -2056,6 +2058,9 @@ impl Window {
                 .map(Window::window_bounds);
             default_bounds(active_window_bounds, display.as_deref())
         });
+        let ui_zoom = crate::ui_zoom::ui_zoom();
+        let window_bounds = crate::ui_zoom::to_platform_window_bounds(window_bounds, ui_zoom);
+        let window_min_size = window_min_size.map(|size| crate::ui_zoom::to_platform_size(size, ui_zoom));
         let mut platform_window = cx.platform.open_window(
             handle,
             WindowParams {
@@ -2087,11 +2092,11 @@ impl Window {
 
         let display_id = platform_window.display().map(|display| display.id());
         let sprite_atlas = platform_window.sprite_atlas();
-        let mouse_position = platform_window.mouse_position();
+        let mouse_position = crate::ui_zoom::to_ui_point(platform_window.mouse_position(), ui_zoom);
         let modifiers = platform_window.modifiers();
         let capslock = platform_window.capslock();
-        let content_size = platform_window.content_size();
-        let scale_factor = platform_window.scale_factor();
+        let content_size = crate::ui_zoom::to_ui_size(platform_window.content_size(), ui_zoom);
+        let scale_factor = platform_window.scale_factor() * ui_zoom;
         let appearance = platform_window.appearance();
         let text_system = Rc::new(WindowTextSystem::new(cx.text_system().clone()));
         #[cfg(feature = "profiler")]
@@ -2655,7 +2660,10 @@ impl Window {
             let mut cx = cx.to_async();
             Box::new(move |event| {
                 handle
-                    .update(&mut cx, |_, window, cx| window.dispatch_event(event, cx))
+                    .update(&mut cx, |_, window, cx| {
+                        let event = crate::ui_zoom::to_ui_input(event, window.ui_zoom);
+                        window.dispatch_event(event, cx)
+                    })
                     .with_context(|| {
                         format!("dispatching input for window {:?}", handle.window_id())
                     })
@@ -2693,7 +2701,7 @@ impl Window {
                 // updated, in which case the event stays with GPUI.
                 handle
                     .update(&mut cx, |_, window, _| {
-                        window.hit_test_native_view(position)
+                        window.hit_test_native_view(crate::ui_zoom::to_ui_point(position, window.ui_zoom))
                     })
                     .ok()
                     .flatten()
@@ -2853,6 +2861,7 @@ impl Window {
             modifiers,
             capslock,
             scale_factor,
+            ui_zoom,
             bounds_observers: SingleSubscriberSet::new(),
             appearance,
             appearance_observers: SingleSubscriberSet::new(),
@@ -3272,13 +3281,19 @@ impl Window {
     /// - `Some(&[])` is an empty region, so the window receives no pointer or touch input.
     /// - `None` resets the region to the default, so the whole window receives input again.
     pub fn set_input_region(&self, region: Option<&[Bounds<Pixels>]>) {
-        self.platform_window.set_input_region(region);
+        let region = region.map(|rects| rects.iter().map(|rect| crate::ui_zoom::to_platform_bounds(*rect, self.ui_zoom)).collect::<Vec<_>>());
+        self.platform_window.set_input_region(region.as_deref());
+    }
+
+    /// neronmoon: the [`crate::ui_zoom`] this window lays out at.
+    pub fn ui_zoom(&self) -> f32 {
+        self.ui_zoom
     }
 
     /// Return the `WindowBounds` to indicate that how a window should be opened
     /// after it has been closed
     pub fn window_bounds(&self) -> WindowBounds {
-        self.platform_window.window_bounds()
+        crate::ui_zoom::to_ui_window_bounds(self.platform_window.window_bounds(), self.ui_zoom)
     }
 
     pub(crate) fn display_id(&self) -> Option<DisplayId> {
@@ -3287,7 +3302,7 @@ impl Window {
 
     /// Return the `WindowBounds` excluding insets (Wayland and X11)
     pub fn inner_window_bounds(&self) -> WindowBounds {
-        self.platform_window.inner_window_bounds()
+        crate::ui_zoom::to_ui_window_bounds(self.platform_window.inner_window_bounds(), self.ui_zoom)
     }
 
     /// Encode the window's native restorable state into an opaque blob.
@@ -3552,16 +3567,16 @@ impl Window {
     /// the platform window, then notifies observers. Normally called automatically
     /// by the platform's resize callback, but exposed publicly for test infrastructure.
     pub fn bounds_changed(&mut self, cx: &mut App) {
-        let scale_factor = self.platform_window.scale_factor();
+        let scale_factor = self.platform_window.scale_factor() * self.ui_zoom;
         if self.scale_factor != scale_factor {
             self.scale_factor = scale_factor;
             if let Some(layout_engine) = self.layout_engine.as_mut() {
                 layout_engine.clear_layout_cache();
             }
         }
-        self.viewport_size = self.platform_window.content_size();
+        self.viewport_size = crate::ui_zoom::to_ui_size(self.platform_window.content_size(), self.ui_zoom);
         cx.sync_window_update_display(self);
-        self.mouse_position = self.platform_window.mouse_position();
+        self.mouse_position = crate::ui_zoom::to_ui_point(self.platform_window.mouse_position(), self.ui_zoom);
 
         self.refresh();
 
@@ -3638,7 +3653,7 @@ impl Window {
 
     /// Returns the bounds of the current window in the global coordinate space, which could span across multiple displays.
     pub fn bounds(&self) -> Bounds<Pixels> {
-        self.platform_window.bounds()
+        crate::ui_zoom::to_ui_bounds(self.platform_window.bounds(), self.ui_zoom)
     }
 
     /// Returns the regions of this window obscured by system UI and the keyboard.
@@ -3679,7 +3694,7 @@ impl Window {
 
     /// Set the content size of the window.
     pub fn resize(&mut self, size: Size<Pixels>) {
-        self.platform_window.resize(size);
+        self.platform_window.resize(crate::ui_zoom::to_platform_size(size, self.ui_zoom));
     }
 
     /// Returns whether or not the window is currently fullscreen
@@ -3724,7 +3739,7 @@ impl Window {
     /// During drawing this is a consistent frame snapshot. Outside drawing it
     /// reflects the latest platform sample, not a synchronous geometry query.
     pub fn visual_viewport_bounds(&self) -> Bounds<Pixels> {
-        self.platform_window.visual_viewport_bounds()
+        crate::ui_zoom::to_ui_bounds(self.platform_window.visual_viewport_bounds(), self.ui_zoom)
     }
 
     /// Returns a conservative rectangle avoiding platform-known obscured content.
@@ -3785,7 +3800,7 @@ impl Window {
 
     /// Opens the native title bar context menu, useful when implementing client side decorations (Wayland and X11)
     pub fn show_window_menu(&self, position: Point<Pixels>) {
-        self.platform_window.show_window_menu(position)
+        self.platform_window.show_window_menu(crate::ui_zoom::to_platform_point(position, self.ui_zoom))
     }
 
     /// Handle window movement for Linux and macOS.
@@ -3799,12 +3814,12 @@ impl Window {
     /// When using client side decorations, set this to the width of the invisible decorations (Wayland and X11)
     pub fn set_client_inset(&mut self, inset: Pixels) {
         self.client_inset = Some(inset);
-        self.platform_window.set_client_inset(inset);
+        self.platform_window.set_client_inset(inset * self.ui_zoom);
     }
 
     /// Sets the client-drawn corner radii so platform effects can match the window's shape.
     pub fn set_client_corner_radii(&mut self, radii: Corners<Pixels>) {
-        self.platform_window.set_client_corner_radii(radii);
+        self.platform_window.set_client_corner_radii(radii.map(|radius| *radius * self.ui_zoom));
     }
 
     /// Returns the client_inset value by [`Self::set_client_inset`].
@@ -7997,7 +8012,7 @@ impl Window {
         self.on_next_frame(|window, cx| {
             if let Some(mut input_handler) = window.platform_window.take_input_handler() {
                 if let Some(bounds) = input_handler.selected_bounds(window, cx) {
-                    window.platform_window.update_ime_position(bounds);
+                    window.platform_window.update_ime_position(crate::ui_zoom::to_platform_bounds(bounds, window.ui_zoom));
                 }
                 window.platform_window.set_input_handler(input_handler);
             }

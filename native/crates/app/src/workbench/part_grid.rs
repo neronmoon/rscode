@@ -19,7 +19,6 @@ use crate::commands::Outcome;
 use crate::split_view::SashState;
 
 /// The title bar height above the grid's middle row.
-const TITLE_BAR_HEIGHT: f32 = 35.;
 /// `workbench.sash.hoverDelay` and `workbench.sash.size` defaults.
 const SASH_HOVER_DELAY: f64 = 300.;
 const SASH_SIZE: f32 = 4.;
@@ -457,7 +456,8 @@ impl Workbench {
 
     /// statusbarPart.ts: the 22px bar plus `FLOATING_BOTTOM_PADDING`, or `COMPACT_DENSITY_FLOATING_BOTTOM_PADDING`.
     pub(super) fn status_bar_height(&self) -> f32 {
-        if self.compact_density() { 26. } else { 28. }
+        // neronmoon: the classic 22px bar in compact density, no floating padding under it.
+        if self.compact_density() { 22. } else { 28. }
     }
 
     /// floatingPanels.css `--modern-ui-statusbar-inline-inset`: 12px beside the activity bar, 8px beside a compact
@@ -533,9 +533,9 @@ impl Workbench {
 
     /// The grid's middle row for a window of `viewport`: every part where the grid puts it, inside its card margins,
     /// and the sashes. A changed `workbench.sideBar.location` moves the parts (`onDidChangeConfiguration`).
-    pub(super) fn middle_section(&mut self, viewport: Size<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> Div {
+    pub(super) fn middle_section(&mut self, viewport: Size<Pixels>, above_grid: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let status_bar_height = if self.is_status_bar_visible() { self.status_bar_height() } else { 0. };
-        let above = TITLE_BAR_HEIGHT + self.banner_height();
+        let above = above_grid + self.banner_height();
         let (width, height) = (f32::from(viewport.width), f32::from(viewport.height) - above - status_bar_height);
         let activity_bar_visible = self.is_part_visible(Part::ActivityBar);
         let stored = self.stored_arrangement();

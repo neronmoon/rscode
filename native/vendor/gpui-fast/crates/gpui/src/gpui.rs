@@ -71,6 +71,8 @@ mod text_system;
 mod util;
 mod view;
 mod window;
+mod ui_zoom;
+pub use ui_zoom::{set_ui_zoom, ui_zoom};
 
 #[cfg(feature = "profiler")]
 mod debug_overlay;

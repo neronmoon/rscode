@@ -33,7 +33,7 @@ use crate::recently_opened;
 use crate::update::State;
 
 /// GTK 3 Adwaita's `menubar > menuitem`: a 16px minimum height and 4px of padding above and below.
-const NATIVE_MENU_BAR_HEIGHT: f32 = 24.;
+pub(super) const NATIVE_MENU_BAR_HEIGHT: f32 = 24.;
 
 actions!(menubar, [Hide, HideOthers, ShowAll]);
 

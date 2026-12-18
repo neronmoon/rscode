@@ -758,6 +758,9 @@ impl Render for Workbench {
         let status_bar = self.is_status_bar_visible().then(|| self.part_view(part_view::CachedPart::StatusBar, cx));
         let native_menu_bar = self.native_menu_bar(window, cx);
         let title_bar = self.shows_custom_title_bar(window).then(|| self.part_view(part_view::CachedPart::TitleBar, cx));
+        // neronmoon: the grid gets the height the rows above it actually take, not a fixed 35px title bar (that left a
+        // gap under the status bar with the native title bar, and cut the grid short under the 30px Linux one).
+        let above_grid = if native_menu_bar.is_some() { menubar::NATIVE_MENU_BAR_HEIGHT } else { 0. } + if title_bar.is_some() { self.title_bar_height(false) } else { 0. };
         let grid = div()
             .absolute()
             .left(px(inset))
@@ -769,7 +772,7 @@ impl Render for Workbench {
             .children(native_menu_bar)
             .children(title_bar)
             .children(self.banner_part(window, cx))
-            .child(self.middle_section(viewport, window, cx))
+            .child(self.middle_section(viewport, above_grid, window, cx))
             .children(status_bar);
         let modal_editor = self.modal_group_widget(window, cx);
         let profile_icon_picker = self.profile_icon_picker(window, cx);

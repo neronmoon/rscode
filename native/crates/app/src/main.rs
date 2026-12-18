@@ -621,6 +621,12 @@ pub(crate) fn open_window(request: WindowRequest, cx: &mut App) -> anyhow::Resul
     let last_active = cx.window_stack().unwrap_or_else(|| cx.windows()).into_iter().find_map(|handle| handle.downcast::<Workbench>());
     let last_active_bounds = last_active.and_then(|handle| handle.update(cx, |_, window, _| window.window_bounds()).ok());
     let default_bounds = windows_state::new_window_bounds(keybindings::OS, last_active_bounds, bounds, &open_windows, |key| settings.get_value(Some(key), &Overrides::default()));
+    // neronmoon: `window.zoomLevel` zooms the whole UI as in Electron (each level 20%), unless GPUI_UI_ZOOM sets it.
+    // A window takes the zoom it opens with.
+    if std::env::var_os("GPUI_UI_ZOOM").is_none() {
+        let level = settings.get_value(Some("window.zoomLevel"), &Overrides::default()).and_then(|value| value.as_f64()).unwrap_or(0.);
+        gpui::set_ui_zoom(1.2f32.powf(level as f32));
+    }
     let settings = Arc::new(Mutex::new(settings));
     // The workbench draws its own title bar, as the reference does with window.titleBarStyle custom (on Linux the
     // desktop draws it under `native`).

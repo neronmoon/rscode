@@ -125,6 +125,26 @@ impl PopupFrame {
         outside_press::input()
     }
 
+    /// neronmoon: the frame in the platform's coordinates, under [`crate::ui_zoom`].
+    pub(crate) fn to_platform(self, zoom: f32) -> Self {
+        use crate::ui_zoom::{to_platform_bounds, to_platform_point};
+        if zoom == 1. {
+            return self;
+        }
+        PopupFrame {
+            bounds: to_platform_bounds(self.bounds, zoom),
+            input_regions: self.input_regions.iter().map(|region| to_platform_bounds(*region, zoom)).collect(),
+            anchored: self.anchored.map(|anchored| AnchoredPlacement {
+                target: to_platform_bounds(anchored.target, zoom),
+                offset: to_platform_point(anchored.offset, zoom),
+                shift: to_platform_point(anchored.shift, zoom),
+                bounds: to_platform_bounds(anchored.bounds, zoom),
+                ..anchored
+            }),
+            ..self
+        }
+    }
+
     /// The popup's identity, the same while it stays shown.
     pub fn id(&self) -> u64 {
         self.id
@@ -519,7 +539,7 @@ pub(crate) fn begin_frame(window: &mut Window) {
             if let Some((laid_out, placed)) = host.take_popup_placement(popup.id)
                 && popup.anchored.is_some()
             {
-                popup.shift = placed.origin - laid_out.origin;
+                popup.shift = crate::ui_zoom::to_ui_point(placed.origin - laid_out.origin, window.ui_zoom);
             }
         }
     }
@@ -593,7 +613,8 @@ fn room(window: &mut Window, at: Point<Pixels>) -> (Option<Bounds<Pixels>>, bool
             window
                 .platform_window
                 .popup_host()
-                .and_then(|host| host.popup_room(at)),
+                .and_then(|host| host.popup_room(crate::ui_zoom::to_platform_point(at, window.ui_zoom)))
+                .map(|room| crate::ui_zoom::to_ui_bounds(room, window.ui_zoom)),
             false,
         ),
     }
